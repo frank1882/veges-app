@@ -26,6 +26,35 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
+// --- AUTO SEED PRODUCTS ON STARTUP ---
+const products = [
+  { name: 'Bananas', category: 'fruit', price: 30, unit: 'bunch', image: '🍌', description: 'Sweet ripe bananas' },
+  { name: 'Mangoes', category: 'fruit', price: 50, unit: 'kg', image: '🥭', description: 'Juicy Kenyan mangoes' },
+  { name: 'Avocado', category: 'fruit', price: 40, unit: 'piece', image: '🥑', description: 'Hass avocado' },
+  { name: 'Pineapple', category: 'fruit', price: 80, unit: 'piece', image: '🍍', description: 'Sweet whole pineapple' },
+  { name: 'Oranges', category: 'fruit', price: 60, unit: 'kg', image: '🍊', description: 'Fresh oranges' },
+  { name: 'Watermelon', category: 'fruit', price: 150, unit: 'piece', image: '🍉', description: 'Large sweet watermelon' },
+  { name: 'Tomatoes', category: 'vegetable', price: 80, unit: 'kg', image: '🍅', description: 'Ripe red tomatoes' },
+  { name: 'Onions', category: 'vegetable', price: 70, unit: 'kg', image: '🧅', description: 'Red onions' },
+  { name: 'Kale (Sukuma)', category: 'vegetable', price: 20, unit: 'bunch', image: '🥬', description: 'Fresh sukuma wiki' },
+  { name: 'Carrots', category: 'vegetable', price: 60, unit: 'kg', image: '🥕', description: 'Sweet carrots' },
+  { name: 'Spinach', category: 'vegetable', price: 30, unit: 'bunch', image: '🍃', description: 'Tender spinach' },
+  { name: 'Potatoes', category: 'vegetable', price: 100, unit: 'kg', image: '🥔', description: 'Fresh potatoes' },
+];
+
+const count = db.prepare('SELECT COUNT(*) AS c FROM products').get().c;
+if (count === 0) {
+  const insert = db.prepare(
+    'INSERT INTO products (name, category, price, unit, image, description) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  for (const p of products) {
+    insert.run(p.name, p.category, p.price, p.unit, p.image, p.description);
+  }
+  console.log(`✅ Seeded ${products.length} products on startup`);
+}
+
+// --- ROUTES ---
+
 app.post('/api/auth/signup', (req, res) => {
   const { name, email, password, phone, idNumber } = req.body;
   if (!name || !email || !password) return res.status(400).json({ error: 'Missing fields' });
@@ -40,9 +69,14 @@ app.post('/api/auth/signup', (req, res) => {
   }
 
   const hash = bcrypt.hashSync(password, 10);
+  
+  // MAKE THE FIRST USER AN ADMIN
+  const userCount = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+  const isAdmin = userCount === 0 ? 1 : 0;
+
   const info = db
-    .prepare('INSERT INTO users (name, email, password_hash, phone, id_number) VALUES (?, ?, ?, ?, ?)')
-    .run(name, email, hash, phone || null, idNumber || null);
+    .prepare('INSERT INTO users (name, email, password_hash, phone, id_number, is_admin) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(name, email, hash, phone || null, idNumber || null, isAdmin);
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   res.json({ token: signToken(user), user: sanitize(user) });
@@ -189,4 +223,4 @@ function sanitize(u) {
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', store: STORE }));
 
-app.listen(PORT, () => console.log(`🥬 Veges API running at http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`🥬 Veges API running on http://localhost:${PORT}`));
