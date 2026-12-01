@@ -1,4 +1,5 @@
 const TOKEN_KEY = "veges_token";
+const BASE_URL = "https://veges-api-ke.onrender.com";
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -17,7 +18,8 @@ async function request(path, { method = "GET", body, auth = true, isForm = false
     if (t) headers.Authorization = `Bearer ${t}`;
   }
 
-  const res = await fetch(path, {
+  // Use BASE_URL here!
+  const res = await fetch(BASE_URL + path, {
     method,
     headers,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
